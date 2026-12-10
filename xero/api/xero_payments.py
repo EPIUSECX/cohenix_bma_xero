@@ -1182,7 +1182,12 @@ def process_xero_payment(xero_payment_data, settings):
 
 
 @frappe.whitelist(methods=["POST"])
-def reconcile_payments(party=None, party_type=None, from_date=None, to_date=None):
+def reconcile_payments(
+    party: str | None = None,
+    party_type: str | None = None,
+    from_date: str | None = None,
+    to_date: str | None = None,
+):
     """
     Reconcile payments between ERPNext and Xero for a specific party or date range.
 

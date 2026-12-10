@@ -541,7 +541,11 @@ def manual_sync_kwargs(entity_type, filters=None, sync_type="full"):
 
 
 @frappe.whitelist()
-def trigger_manual_sync(entity_type, filters=None, sync_type="full"):
+def trigger_manual_sync(
+    entity_type: str,
+    filters: dict | str | None = None,
+    sync_type: str = "full",
+):
     """Trigger manual sync for specific entity type"""
     require_xero_manager()
     try:
@@ -1735,7 +1739,12 @@ def get_last_sync_attempts(include_details=0):
 
 
 @frappe.whitelist()
-def get_run_detail(sync_batch_id=None, sync_time=None, direction=None, limit=500):
+def get_run_detail(
+    sync_batch_id: str | None = None,
+    sync_time: str | None = None,
+    direction: str | None = None,
+    limit: int = 500,
+):
     """One run's items, failure summary and recommendations, loaded when it is opened.
 
     A run is a sync_batch_id, or for older logs without one a minute plus a direction
