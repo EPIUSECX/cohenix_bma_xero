@@ -74,10 +74,10 @@ class QuickAccountMappingDialog {
                             <div class="col-md-8">
                                 <h6 class="mb-1">
                                     <i class="fa fa-building"></i> 
-                                    <strong>${account.xero_code} - ${account.xero_name}</strong>
+                                    <strong>${frappe.utils.escape_html(account.xero_code)} - ${frappe.utils.escape_html(account.xero_name)}</strong>
                                 </h6>
-                                <span class="badge badge-${this.get_type_badge_color(account.xero_type)}">${account.xero_type}</span>
-                                ${account.error_count ? `<span class="badge badge-danger ml-2">${account.error_count} errors</span>` : ''}
+                                <span class="badge badge-${this.get_type_badge_color(account.xero_type)}">${frappe.utils.escape_html(account.xero_type)}</span>
+                                ${account.error_count ? `<span class="badge badge-danger ml-2">${frappe.utils.escape_html(account.error_count)} errors</span>` : ''}
                             </div>
                             <div class="col-md-4 text-right">
                                 <small class="text-muted">Xero Account</small>
@@ -108,7 +108,7 @@ class QuickAccountMappingDialog {
                     };
                 },
                 description: account.suggested_accounts && account.suggested_accounts.length > 0
-                    ? `💡 Suggested: ${account.suggested_accounts.slice(0, 3).map(s => s.account_name).join(', ')}`
+                    ? `💡 Suggested: ${account.suggested_accounts.slice(0, 3).map(s => frappe.utils.escape_html(s.account_name)).join(', ')}`
                     : 'Select an ERPNext account'
             });
 
