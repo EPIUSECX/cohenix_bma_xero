@@ -39,7 +39,7 @@ class TestEndpointPermissions(IntegrationTestCase):
     def test_guarded_endpoints_accept_post_only(self):
         for fn in (purge_resolved_logs, reconcile_payments, trigger_manual_sync):
             methods = frappe.allowed_http_methods_for_whitelisted_func.get(fn)
-            self.assertEqual(methods, ["POST"], fn.__name__)
+            self.assertEqual(list(methods or []), ["POST"], fn.__name__)
 
     def test_doc_event_handlers_are_not_whitelisted(self):
         for fn in (enqueue_sync_contact, enqueue_sync_account):
