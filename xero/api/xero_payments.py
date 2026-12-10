@@ -626,15 +626,7 @@ def retry_waiting_payments(limit=50):
     invoice now exists and is submitted does it run the targeted fetch, which has no
     watermark and de-duplicates on PaymentID, so repeating it is safe.
 
-    Bounded three ways so it can never turn into a full re-fetch: at most cputime         unlimited
-filesize        unlimited
-datasize        unlimited
-stacksize       7MB
-coredumpsize    0kB
-addressspace    unlimited
-memorylocked    unlimited
-maxproc         2666
-descriptors     1048576
+    Bounded three ways so it can never turn into a full re-fetch: at most `limit`
     invoices per run, only warnings from the last WAITING_WINDOW_DAYS days, and each
     invoice is tried at most once every RETRY_COOLDOWN_SECONDS.
     """

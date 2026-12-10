@@ -1739,16 +1739,8 @@ def get_run_detail(sync_batch_id=None, sync_time=None, direction=None, limit=500
     """One run's items, failure summary and recommendations, loaded when it is opened.
 
     A run is a sync_batch_id, or for older logs without one a minute plus a direction
-    (the same grouping get_last_sync_attempts uses). Items are capped at cputime         unlimited
-filesize        unlimited
-datasize        unlimited
-stacksize       7MB
-coredumpsize    0kB
-addressspace    unlimited
-memorylocked    unlimited
-maxproc         2666
-descriptors     1048576
-    with the true count returned, so a huge sweep cannot hang the page.
+    (the same grouping get_last_sync_attempts uses). Items are capped at `limit`
+    (at most 2000) with the true count returned, so a huge sweep cannot hang the page.
     """
     require_xero_manager()
     limit = max(1, min(cint(limit) or 500, 2000))
