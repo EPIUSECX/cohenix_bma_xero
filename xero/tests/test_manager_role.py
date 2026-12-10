@@ -50,10 +50,17 @@ class TestDropMappingSettingsPatch(IntegrationTestCase):
                 "permissions": [{"role": "System Manager", "read": 1}],
             }
         ).insert()
+        # Creating the table commits, so the class rollback cannot undo a failed run.
+        self.addCleanup(self.remove_mapping_settings)
         self.assertTrue(frappe.db.table_exists("Xero Mapping Settings"))
         drop_xero_mapping_settings.execute()
         self.assertFalse(frappe.db.exists("DocType", "Xero Mapping Settings"))
         self.assertFalse(frappe.db.table_exists("Xero Mapping Settings"))
+
+    @staticmethod
+    def remove_mapping_settings():
+        frappe.delete_doc_if_exists("DocType", "Xero Mapping Settings", force=True)
+        frappe.db.sql_ddl("DROP TABLE IF EXISTS `tabXero Mapping Settings`")
 
     def test_doctype_is_gone_after_migrate(self):
         self.assertNotEqual(
