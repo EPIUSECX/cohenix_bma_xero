@@ -529,6 +529,17 @@ MANUAL_SYNC_FUNCTIONS = {
 }
 
 
+# Only these targets take the filters and sync type. The others take no arguments.
+FILTERED_SYNC_ENTITIES = ("Customer", "Supplier")
+
+
+def manual_sync_kwargs(entity_type, filters=None, sync_type="full"):
+    """The arguments a manual sync target accepts."""
+    if entity_type in FILTERED_SYNC_ENTITIES:
+        return {"filters": filters, "sync_type": sync_type}
+    return {}
+
+
 @frappe.whitelist()
 def trigger_manual_sync(entity_type, filters=None, sync_type="full"):
     """Trigger manual sync for specific entity type"""
@@ -594,25 +605,14 @@ def trigger_manual_sync(entity_type, filters=None, sync_type="full"):
         }
         target_doctype = target_doctype_map.get(entity_type, entity_type)
         
-        if is_from_xero:
-            # These are Xero to ERPNext sync functions - no filters needed
-            job = frappe.enqueue(
-                function_path,
-                queue="long",
-                timeout=3600,
-                job_name=f"Manual Sync: {entity_type}"
-            )
-        else:
-            # These are ERPNext to Xero sync functions - use filters
-            job = frappe.enqueue(
-                function_path,
-                queue="long",
-                timeout=3600,
-                filters=filters,
-                sync_type=sync_type,
-                job_name=f"Manual Sync: {entity_type}"
-            )
-        
+        job = frappe.enqueue(
+            function_path,
+            queue="long",
+            timeout=3600,
+            job_name=f"Manual Sync: {entity_type}",
+            **manual_sync_kwargs(entity_type, filters, sync_type),
+        )
+
         # Log the manual sync trigger with batch ID
         frappe.get_doc({
             "doctype": "Xero Log",
