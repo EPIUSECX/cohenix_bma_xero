@@ -51,31 +51,3 @@ class TestPaidInXeroOnly(unittest.TestCase):
                 doc, PAID_XERO_INVOICE, settings
             )
         doc.db_set.assert_not_called()
-
-    def test_scheduled_check_keeps_status_when_payment_entry_off(self):
-        doc = _invoice_doc()
-        linked = SimpleNamespace(
-            name=doc.name, xero_invoice_id="XERO-INV-1", outstanding_amount=100.0
-        )
-        with (
-            patch.object(xero_invoices, "get_xero_settings", return_value=_settings()),
-            patch.object(
-                xero_invoices.frappe,
-                "get_all",
-                side_effect=lambda doctype, **kw: (
-                    [linked] if doctype == "Sales Invoice" else []
-                ),
-            ),
-            patch.object(
-                xero_invoices,
-                "xero_request",
-                return_value={"Invoices": [PAID_XERO_INVOICE]},
-            ),
-            patch.object(xero_invoices.frappe, "get_doc", return_value=doc),
-            patch.object(xero_invoices, "log_xero_error") as log,
-        ):
-            xero_invoices.check_invoice_payments()
-
-        doc.db_set.assert_not_called()
-        statuses = [call.kwargs.get("status") for call in log.call_args_list]
-        self.assertIn("Warning", statuses)

@@ -767,128 +767,6 @@ def void_invoice_in_xero(doc_name, doc_type):
         )
 
 
-# --- Invoice Sync (Xero to ERPNext - Payments) ---
-
-
-def check_invoice_payments():
-    """
-    Scheduled task to check for payments on synced invoices in Xero
-    and update ERPNext status / create Payment Entries.
-    """
-    settings = get_xero_settings()
-    if not settings.enable_xero_sync:
-        # frappe.logger().info("Xero Sync master switch is disabled.", "Xero Info")
-        return  # Master switch disabled
-    if not settings.sync_payments:
-        return  # Payment sync specifically disabled
-
-    frappe.logger().info("Starting Xero Payment Check", "Xero Sync")
-    processed_count = 0
-
-    # Get ERPNext invoices (SI & PI) linked to Xero and not fully paid
-    linked_invoices = []
-    for doctype in ["Sales Invoice", "Purchase Invoice"]:
-        filters = {
-            "docstatus": 1,
-            "status": ["not in", ["Paid", "Cancelled"]],
-            "xero_invoice_id": ["is", "set"],
-        }
-        invoices = frappe.get_all(
-            doctype,
-            filters=filters,
-            fields=["name", "xero_invoice_id", "grand_total", "outstanding_amount"],
-        )
-        for inv in invoices:
-            inv.doctype = doctype  # Add doctype info for processing
-            linked_invoices.append(inv)
-
-    if not linked_invoices:
-        frappe.logger().info(
-            "No unpaid linked invoices found to check for payments.", "Xero Sync"
-        )
-        return
-
-    for inv in linked_invoices:
-        try:
-            # Fetch invoice details from Xero using the ID
-            xero_inv_data = xero_request("GET", f"Invoices/{inv.xero_invoice_id}")
-
-            if not xero_inv_data or not xero_inv_data.get("Invoices"):
-                log_xero_error(
-                    f"Could not fetch details for Xero Invoice ID {inv.xero_invoice_id}",
-                    status="Warning",
-                    erpnext_doc_type=inv.doctype,
-                    erpnext_doc_name=inv.name,
-                )
-                continue
-
-            xero_invoice = xero_inv_data["Invoices"][0]
-            xero_status = xero_invoice.get("Status")
-            amount_due = flt(xero_invoice.get("AmountDue", 0.0))
-
-            # Load the ERPNext invoice doc once — needed by both branches below.
-            # This fixes a NameError where erpnext_inv_doc was only defined
-            # inside the 'if amount_due <= 0' block but referenced in the elif.
-            erpnext_inv_doc = frappe.get_doc(inv.doctype, inv.name)
-
-            # Compare Xero payment status with ERPNext
-            if amount_due <= 0 and inv.outstanding_amount > 0:
-                # Invoice is paid in Xero but not (fully) in ERPNext
-                log_xero_error(
-                    message=f"Invoice {inv.doctype} {inv.name} paid in Xero (ID: {inv.xero_invoice_id}). Updating ERPNext.",
-                    status="Info",
-                    erpnext_doc_type=inv.doctype,
-                    erpnext_doc_name=inv.name,
-                    xero_entity_id=inv.xero_invoice_id,
-                    xero_entity_type="Invoice",
-                    direction="Xero to ERPNext",
-                )
-
-                if erpnext_inv_doc.outstanding_amount > 0:
-                    if settings.create_payment_entry_on_sync:
-                        create_payment_entry_for_xero_payment(
-                            erpnext_inv_doc, xero_invoice, settings
-                        )
-                        processed_count += 1
-                    else:
-                        log_paid_in_xero_only(
-                            erpnext_inv_doc, inv.xero_invoice_id, amount_due
-                        )
-
-            # Handle other status discrepancies if needed (e.g., VOIDED in Xero?)
-            elif xero_status == "VOIDED" and erpnext_inv_doc.docstatus == 1:
-                log_xero_error(
-                    message=f"Invoice {inv.doctype} {inv.name} VOIDED in Xero (ID: {inv.xero_invoice_id}). Consider cancelling in ERPNext.",
-                    status="Warning",  # Log as warning, manual action might be needed
-                    erpnext_doc_type=inv.doctype,
-                    erpnext_doc_name=inv.name,
-                    xero_entity_id=inv.xero_invoice_id,
-                    xero_entity_type="Invoice",
-                    direction="Xero to ERPNext",
-                )
-                # Optionally attempt to cancel if possible? Be careful with automation here.
-                # try:
-                #     erpnext_inv_doc.cancel()
-                # except Exception as cancel_e:
-                #     log_xero_error(f"Failed to auto-cancel {inv.doctype} {inv.name} after Xero void: {cancel_e}", status="Error")
-
-        except Exception as e:
-            log_xero_error(
-                message=f"Error checking payment for {inv.doctype} {inv.name} (Xero ID: {inv.xero_invoice_id})",
-                erpnext_doc_type=inv.doctype,
-                erpnext_doc_name=inv.name,
-                xero_entity_id=inv.xero_invoice_id,
-                xero_entity_type="Invoice",
-                direction="Xero to ERPNext",
-                error_details=frappe.get_traceback(),
-            )
-
-    log_xero_error(
-        message=f"Finished Xero Payment Check. Updated {processed_count} invoices.",
-        status="Info",
-    )
-
-
 # --- Helper Functions ---
 
 
@@ -1361,7 +1239,7 @@ def process_xero_invoice(xero_invoice_data, settings):
     # A voided/deleted Xero invoice has no ledger effect and must not be
     # imported (same guard credit notes have always had). An ERPNext doc that
     # was already imported from it stays untouched here — voiding in ERPNext
-    # is an operator decision surfaced by check_invoice_payments.
+    # is an operator decision.
     xero_status = xero_invoice_data.get("Status", "DRAFT")
     if xero_status in ("VOIDED", "DELETED"):
         log_xero_error(
@@ -1622,8 +1500,8 @@ def _process_xero_invoice_locked(
             due_date = posting_date
 
         # HI-8: Inbound invoices are created as DRAFT (docstatus=0) and must be
-        # manually reviewed/submitted before check_invoice_payments (which
-        # filters docstatus=1) will reconcile them. Labelling them "Synced"
+        # manually reviewed/submitted before a payment can be booked against
+        # them. Labelling them "Synced"
         # while they sit in draft was dishonest and hid them from operators.
         # xero_sync_status is a Select with fixed options
         # (Pending/Synced/Error/Skipped), so we use "Pending" to mean
