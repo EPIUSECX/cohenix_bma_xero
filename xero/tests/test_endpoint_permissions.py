@@ -11,6 +11,7 @@ from xero.api.xero_accounts import enqueue_sync_account
 from xero.api.xero_contacts import enqueue_sync_contact
 from xero.api.xero_payments import reconcile_payments
 from xero.tasks import purge_resolved_logs
+from xero.xero.page.xero_sync_dashboard.xero_sync_dashboard import trigger_manual_sync
 
 NO_ROLE_USER = "xero-no-role@example.com"
 
@@ -36,7 +37,7 @@ class TestEndpointPermissions(IntegrationTestCase):
             self.assertRaises(frappe.PermissionError, reconcile_payments)
 
     def test_guarded_endpoints_accept_post_only(self):
-        for fn in (purge_resolved_logs, reconcile_payments):
+        for fn in (purge_resolved_logs, reconcile_payments, trigger_manual_sync):
             methods = frappe.allowed_http_methods_for_whitelisted_func.get(fn)
             self.assertEqual(methods, ["POST"], fn.__name__)
 

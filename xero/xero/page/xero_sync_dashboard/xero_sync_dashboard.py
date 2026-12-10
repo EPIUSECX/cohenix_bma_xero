@@ -540,7 +540,7 @@ def manual_sync_kwargs(entity_type, filters=None, sync_type="full"):
     return {}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def trigger_manual_sync(
     entity_type: str,
     filters: dict | str | None = None,
