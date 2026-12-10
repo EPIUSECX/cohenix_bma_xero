@@ -502,6 +502,33 @@ def get_active_sync_jobs():
         # RQ Job table might not exist or have different structure
         return []
 
+
+# Batch job behind each manual sync target. Transactions, items and bank
+# transactions sync one document at a time from their doc events, so they
+# have no entry here.
+MANUAL_SYNC_FUNCTIONS = {
+    # ERPNext to Xero
+    "Customer": "xero.api.xero_contacts.sync_contacts_to_xero",
+    "Supplier": "xero.api.xero_contacts.sync_contacts_to_xero",
+    "Account": "xero.api.xero_accounts.sync_accounts_to_xero",
+    # Xero to ERPNext
+    "Xero Accounts": "xero.api.xero_accounts.sync_accounts_from_xero",
+    "Xero Contacts": "xero.api.xero_contacts.sync_contacts_from_xero",
+    "Xero Items": "xero.api.xero_items.sync_items_from_xero",
+    "Xero Invoices": "xero.api.xero_invoices.sync_invoices_from_xero",
+    "Xero Credit Notes": "xero.api.xero_credit_notes.sync_credit_notes_from_xero",
+    "Xero Payments": "xero.api.xero_payments.sync_payments_from_xero",
+    "Xero Bank Transactions": (
+        "xero.api.xero_bank_transactions.sync_bank_transactions_from_xero"
+    ),
+    "Xero Quotes": "xero.api.xero_quotes.sync_quotes_from_xero",
+    "Xero Purchase Orders": (
+        "xero.api.xero_purchase_orders.sync_purchase_orders_from_xero"
+    ),
+    "Xero Manual Journals": "xero.api.xero_journals.sync_manual_journals_from_xero",
+}
+
+
 @frappe.whitelist()
 def trigger_manual_sync(entity_type, filters=None, sync_type="full"):
     """Trigger manual sync for specific entity type"""
@@ -544,32 +571,7 @@ def trigger_manual_sync(entity_type, filters=None, sync_type="full"):
         # Generate a unique batch ID for this sync operation
         sync_batch_id = frappe.generate_hash(length=12)
         
-        sync_functions = {
-            # ERPNext to Xero syncs
-            "Sales Invoice": "xero.api.xero_invoices.sync_invoices_to_xero",
-            "Purchase Invoice": "xero.api.xero_invoices.sync_invoices_to_xero",
-            "Payment Entry": "xero.api.xero_payments.sync_payments_to_xero",
-            "Journal Entry": "xero.api.xero_journals.sync_journals_to_xero",
-            "Customer": "xero.api.xero_contacts.sync_contacts_to_xero",
-            "Supplier": "xero.api.xero_contacts.sync_contacts_to_xero",
-            "Item": "xero.api.xero_items.sync_items_to_xero",
-            "Account": "xero.api.xero_accounts.sync_accounts_to_xero",
-            "Quotation": "xero.api.xero_quotes.sync_quotes_to_xero",
-            "Bank Transaction": "xero.api.xero_bank_transactions.sync_bank_transactions_to_xero",
-            # Xero to ERPNext syncs - These sync FROM Xero TO ERPNext DocTypes
-            "Xero Accounts": "xero.api.xero_accounts.sync_accounts_from_xero",
-            "Xero Contacts": "xero.api.xero_contacts.sync_contacts_from_xero",
-            "Xero Items": "xero.api.xero_items.sync_items_from_xero",
-            "Xero Invoices": "xero.api.xero_invoices.sync_invoices_from_xero",
-            "Xero Credit Notes": "xero.api.xero_credit_notes.sync_credit_notes_from_xero",
-            "Xero Payments": "xero.api.xero_payments.sync_payments_from_xero",
-            "Xero Bank Transactions": "xero.api.xero_bank_transactions.sync_bank_transactions_from_xero",
-            "Xero Quotes": "xero.api.xero_quotes.sync_quotes_from_xero",
-            "Xero Purchase Orders": "xero.api.xero_purchase_orders.sync_purchase_orders_from_xero",
-            "Xero Manual Journals": "xero.api.xero_journals.sync_manual_journals_from_xero"
-        }
-        
-        function_path = sync_functions.get(entity_type)
+        function_path = MANUAL_SYNC_FUNCTIONS.get(entity_type)
         if not function_path:
             frappe.throw(_("Sync function not found for entity type: {0}").format(entity_type))
         
@@ -975,13 +977,11 @@ def sync_all_entities():
             ("Xero Credit Notes", "sync_credit_notes_from_xero"),
             ("Xero Payments", "sync_payments_from_xero"),
         ]
+        # Items, invoices and payments go out one document at a time from their
+        # doc events; there is no batch job to queue for them here.
         outbound = [
             ("Customer", "sync_contacts_to_xero"),
             ("Supplier", "sync_contacts_to_xero"),
-            ("Item", "sync_items_to_xero"),
-            ("Sales Invoice", "sync_invoices_to_xero"),
-            ("Purchase Invoice", "sync_bills_to_xero"),
-            ("Payment Entry", "sync_payments_to_xero"),
         ]
 
         def enabled(flag):
