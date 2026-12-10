@@ -502,8 +502,50 @@ def get_active_sync_jobs():
         # RQ Job table might not exist or have different structure
         return []
 
-@frappe.whitelist()
-def trigger_manual_sync(entity_type, filters=None, sync_type="full"):
+
+# Batch job behind each manual sync target. Transactions, items and bank
+# transactions sync one document at a time from their doc events, so they
+# have no entry here.
+MANUAL_SYNC_FUNCTIONS = {
+    # ERPNext to Xero
+    "Customer": "xero.api.xero_contacts.sync_contacts_to_xero",
+    "Supplier": "xero.api.xero_contacts.sync_contacts_to_xero",
+    "Account": "xero.api.xero_accounts.sync_accounts_to_xero",
+    # Xero to ERPNext
+    "Xero Accounts": "xero.api.xero_accounts.sync_accounts_from_xero",
+    "Xero Contacts": "xero.api.xero_contacts.sync_contacts_from_xero",
+    "Xero Items": "xero.api.xero_items.sync_items_from_xero",
+    "Xero Invoices": "xero.api.xero_invoices.sync_invoices_from_xero",
+    "Xero Credit Notes": "xero.api.xero_credit_notes.sync_credit_notes_from_xero",
+    "Xero Payments": "xero.api.xero_payments.sync_payments_from_xero",
+    "Xero Bank Transactions": (
+        "xero.api.xero_bank_transactions.sync_bank_transactions_from_xero"
+    ),
+    "Xero Quotes": "xero.api.xero_quotes.sync_quotes_from_xero",
+    "Xero Purchase Orders": (
+        "xero.api.xero_purchase_orders.sync_purchase_orders_from_xero"
+    ),
+    "Xero Manual Journals": "xero.api.xero_journals.sync_manual_journals_from_xero",
+}
+
+
+# Only these targets take the filters and sync type. The others take no arguments.
+FILTERED_SYNC_ENTITIES = ("Customer", "Supplier")
+
+
+def manual_sync_kwargs(entity_type, filters=None, sync_type="full"):
+    """The arguments a manual sync target accepts."""
+    if entity_type in FILTERED_SYNC_ENTITIES:
+        return {"filters": filters, "sync_type": sync_type}
+    return {}
+
+
+@frappe.whitelist(methods=["POST"])
+def trigger_manual_sync(
+    entity_type: str,
+    filters: dict | str | None = None,
+    sync_type: str = "full",
+):
     """Trigger manual sync for specific entity type"""
     require_xero_manager()
     try:
@@ -544,32 +586,7 @@ def trigger_manual_sync(entity_type, filters=None, sync_type="full"):
         # Generate a unique batch ID for this sync operation
         sync_batch_id = frappe.generate_hash(length=12)
         
-        sync_functions = {
-            # ERPNext to Xero syncs
-            "Sales Invoice": "xero.api.xero_invoices.sync_invoices_to_xero",
-            "Purchase Invoice": "xero.api.xero_invoices.sync_invoices_to_xero",
-            "Payment Entry": "xero.api.xero_payments.sync_payments_to_xero",
-            "Journal Entry": "xero.api.xero_journals.sync_journals_to_xero",
-            "Customer": "xero.api.xero_contacts.sync_contacts_to_xero",
-            "Supplier": "xero.api.xero_contacts.sync_contacts_to_xero",
-            "Item": "xero.api.xero_items.sync_items_to_xero",
-            "Account": "xero.api.xero_accounts.sync_accounts_to_xero",
-            "Quotation": "xero.api.xero_quotes.sync_quotes_to_xero",
-            "Bank Transaction": "xero.api.xero_bank_transactions.sync_bank_transactions_to_xero",
-            # Xero to ERPNext syncs - These sync FROM Xero TO ERPNext DocTypes
-            "Xero Accounts": "xero.api.xero_accounts.sync_accounts_from_xero",
-            "Xero Contacts": "xero.api.xero_contacts.sync_contacts_from_xero",
-            "Xero Items": "xero.api.xero_items.sync_items_from_xero",
-            "Xero Invoices": "xero.api.xero_invoices.sync_invoices_from_xero",
-            "Xero Credit Notes": "xero.api.xero_credit_notes.sync_credit_notes_from_xero",
-            "Xero Payments": "xero.api.xero_payments.sync_payments_from_xero",
-            "Xero Bank Transactions": "xero.api.xero_bank_transactions.sync_bank_transactions_from_xero",
-            "Xero Quotes": "xero.api.xero_quotes.sync_quotes_from_xero",
-            "Xero Purchase Orders": "xero.api.xero_purchase_orders.sync_purchase_orders_from_xero",
-            "Xero Manual Journals": "xero.api.xero_journals.sync_manual_journals_from_xero"
-        }
-        
-        function_path = sync_functions.get(entity_type)
+        function_path = MANUAL_SYNC_FUNCTIONS.get(entity_type)
         if not function_path:
             frappe.throw(_("Sync function not found for entity type: {0}").format(entity_type))
         
@@ -592,25 +609,14 @@ def trigger_manual_sync(entity_type, filters=None, sync_type="full"):
         }
         target_doctype = target_doctype_map.get(entity_type, entity_type)
         
-        if is_from_xero:
-            # These are Xero to ERPNext sync functions - no filters needed
-            job = frappe.enqueue(
-                function_path,
-                queue="long",
-                timeout=3600,
-                job_name=f"Manual Sync: {entity_type}"
-            )
-        else:
-            # These are ERPNext to Xero sync functions - use filters
-            job = frappe.enqueue(
-                function_path,
-                queue="long",
-                timeout=3600,
-                filters=filters,
-                sync_type=sync_type,
-                job_name=f"Manual Sync: {entity_type}"
-            )
-        
+        job = frappe.enqueue(
+            function_path,
+            queue="long",
+            timeout=3600,
+            job_name=f"Manual Sync: {entity_type}",
+            **manual_sync_kwargs(entity_type, filters, sync_type),
+        )
+
         # Log the manual sync trigger with batch ID
         frappe.get_doc({
             "doctype": "Xero Log",
@@ -975,13 +981,11 @@ def sync_all_entities():
             ("Xero Credit Notes", "sync_credit_notes_from_xero"),
             ("Xero Payments", "sync_payments_from_xero"),
         ]
+        # Items, invoices and payments go out one document at a time from their
+        # doc events; there is no batch job to queue for them here.
         outbound = [
             ("Customer", "sync_contacts_to_xero"),
             ("Supplier", "sync_contacts_to_xero"),
-            ("Item", "sync_items_to_xero"),
-            ("Sales Invoice", "sync_invoices_to_xero"),
-            ("Purchase Invoice", "sync_bills_to_xero"),
-            ("Payment Entry", "sync_payments_to_xero"),
         ]
 
         def enabled(flag):
@@ -1735,20 +1739,17 @@ def get_last_sync_attempts(include_details=0):
 
 
 @frappe.whitelist()
-def get_run_detail(sync_batch_id=None, sync_time=None, direction=None, limit=500):
+def get_run_detail(
+    sync_batch_id: str | None = None,
+    sync_time: str | None = None,
+    direction: str | None = None,
+    limit: int = 500,
+):
     """One run's items, failure summary and recommendations, loaded when it is opened.
 
     A run is a sync_batch_id, or for older logs without one a minute plus a direction
-    (the same grouping get_last_sync_attempts uses). Items are capped at cputime         unlimited
-filesize        unlimited
-datasize        unlimited
-stacksize       7MB
-coredumpsize    0kB
-addressspace    unlimited
-memorylocked    unlimited
-maxproc         2666
-descriptors     1048576
-    with the true count returned, so a huge sweep cannot hang the page.
+    (the same grouping get_last_sync_attempts uses). Items are capped at `limit`
+    (at most 2000) with the true count returned, so a huge sweep cannot hang the page.
     """
     require_xero_manager()
     limit = max(1, min(cint(limit) or 500, 2000))

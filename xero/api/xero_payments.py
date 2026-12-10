@@ -5,7 +5,7 @@ import frappe
 from frappe import _
 from ..utils.transactions import commit_checkpoint, commit_error_state, commit_external_outcome
 from frappe.utils import add_to_date, getdate, flt, now, now_datetime
-from ..utils.xero_client import xero_request, get_xero_settings
+from ..utils.xero_client import xero_request, get_xero_settings, require_xero_manager
 from ..utils.logging import log_xero_error
 from ..utils.retry_handler import retry_with_exponential_backoff
 from ..utils.exceptions import XeroApiError
@@ -626,15 +626,7 @@ def retry_waiting_payments(limit=50):
     invoice now exists and is submitted does it run the targeted fetch, which has no
     watermark and de-duplicates on PaymentID, so repeating it is safe.
 
-    Bounded three ways so it can never turn into a full re-fetch: at most cputime         unlimited
-filesize        unlimited
-datasize        unlimited
-stacksize       7MB
-coredumpsize    0kB
-addressspace    unlimited
-memorylocked    unlimited
-maxproc         2666
-descriptors     1048576
+    Bounded three ways so it can never turn into a full re-fetch: at most `limit`
     invoices per run, only warnings from the last WAITING_WINDOW_DAYS days, and each
     invoice is tried at most once every RETRY_COOLDOWN_SECONDS.
     """
@@ -1189,8 +1181,13 @@ def process_xero_payment(xero_payment_data, settings):
             )
 
 
-@frappe.whitelist()
-def reconcile_payments(party=None, party_type=None, from_date=None, to_date=None):
+@frappe.whitelist(methods=["POST"])
+def reconcile_payments(
+    party: str | None = None,
+    party_type: str | None = None,
+    from_date: str | None = None,
+    to_date: str | None = None,
+):
     """
     Reconcile payments between ERPNext and Xero for a specific party or date range.
 
@@ -1200,6 +1197,7 @@ def reconcile_payments(party=None, party_type=None, from_date=None, to_date=None
         from_date: Start date for reconciliation
         to_date: End date for reconciliation
     """
+    require_xero_manager()
     settings = get_xero_settings()
     if not settings.enable_xero_sync:
         frappe.throw("Xero sync is not enabled.")

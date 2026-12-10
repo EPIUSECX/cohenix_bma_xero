@@ -228,7 +228,6 @@ def account_data_changed(doc):
 # OUTBOUND SYNC (ERPNext → Xero)
 # =============================================================================
 
-@frappe.whitelist()
 def enqueue_sync_account(doc, method=None):
     """
     Enqueue account sync to Xero when Account is updated.

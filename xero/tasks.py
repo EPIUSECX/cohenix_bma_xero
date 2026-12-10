@@ -3,7 +3,7 @@
 
 import frappe
 from frappe.utils import now_datetime, add_days, add_to_date
-from .utils.xero_client import get_xero_settings
+from .utils.xero_client import get_xero_settings, require_xero_manager
 from .utils.logging import log_xero_error
 
 
@@ -108,9 +108,9 @@ def check_payments():
     """
     Hourly task to check for new payments in Xero and sync them to ERPNext.
 
-    Uses sync_payments_from_xero (the /Payments endpoint) as the single
-    pathway for Payment Entry creation — check_invoice_payments must not be
-    called here as well, or the two pathways race and duplicate PEs.
+    Uses sync_payments_from_xero (the /Payments endpoint) as the only
+    pathway for Payment Entry creation. A second pathway would race it and
+    duplicate Payment Entries.
     """
     settings = get_xero_settings()
     if not settings or not settings.enable_xero_sync:
@@ -210,7 +210,7 @@ def cleanup_old_logs():
         )
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def purge_resolved_logs():
     """Delete Error/Warning Xero Log rows that have since been RESOLVED — i.e. a
     later Success exists for the same entity (erpnext_doc_type + erpnext_doc_name).
@@ -219,6 +219,7 @@ def purge_resolved_logs():
     the time-based cleanup_old_logs. Idempotent and safe to run repeatedly or on
     a schedule. Returns the number of rows removed.
     """
+    require_xero_manager()
     try:
         before = frappe.db.count("Xero Log")
         # Multi-table DELETE with a materialised "latest success per entity"
