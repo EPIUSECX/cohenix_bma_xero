@@ -3,7 +3,7 @@
 
 import frappe
 from frappe.utils import now_datetime, add_days, add_to_date
-from .utils.xero_client import get_xero_settings
+from .utils.xero_client import get_xero_settings, require_xero_manager
 from .utils.logging import log_xero_error
 
 
@@ -210,7 +210,7 @@ def cleanup_old_logs():
         )
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def purge_resolved_logs():
     """Delete Error/Warning Xero Log rows that have since been RESOLVED — i.e. a
     later Success exists for the same entity (erpnext_doc_type + erpnext_doc_name).
@@ -219,6 +219,7 @@ def purge_resolved_logs():
     the time-based cleanup_old_logs. Idempotent and safe to run repeatedly or on
     a schedule. Returns the number of rows removed.
     """
+    require_xero_manager()
     try:
         before = frappe.db.count("Xero Log")
         # Multi-table DELETE with a materialised "latest success per entity"

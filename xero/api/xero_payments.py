@@ -5,7 +5,7 @@ import frappe
 from frappe import _
 from ..utils.transactions import commit_checkpoint, commit_error_state, commit_external_outcome
 from frappe.utils import add_to_date, getdate, flt, now, now_datetime
-from ..utils.xero_client import xero_request, get_xero_settings
+from ..utils.xero_client import xero_request, get_xero_settings, require_xero_manager
 from ..utils.logging import log_xero_error
 from ..utils.retry_handler import retry_with_exponential_backoff
 from ..utils.exceptions import XeroApiError
@@ -1189,7 +1189,7 @@ def process_xero_payment(xero_payment_data, settings):
             )
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def reconcile_payments(party=None, party_type=None, from_date=None, to_date=None):
     """
     Reconcile payments between ERPNext and Xero for a specific party or date range.
@@ -1200,6 +1200,7 @@ def reconcile_payments(party=None, party_type=None, from_date=None, to_date=None
         from_date: Start date for reconciliation
         to_date: End date for reconciliation
     """
+    require_xero_manager()
     settings = get_xero_settings()
     if not settings.enable_xero_sync:
         frappe.throw("Xero sync is not enabled.")
