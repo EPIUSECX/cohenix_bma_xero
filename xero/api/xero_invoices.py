@@ -845,17 +845,15 @@ def check_invoice_payments():
                 )
 
                 if erpnext_inv_doc.outstanding_amount > 0:
-                    # Create Payment Entry if enabled
                     if settings.create_payment_entry_on_sync:
                         create_payment_entry_for_xero_payment(
                             erpnext_inv_doc, xero_invoice, settings
                         )
+                        processed_count += 1
                     else:
-                        # Just update status if PE creation is disabled
-                        erpnext_inv_doc.db_set("status", "Paid")
-                        commit_checkpoint()
-
-                    processed_count += 1
+                        log_paid_in_xero_only(
+                            erpnext_inv_doc, inv.xero_invoice_id, amount_due
+                        )
 
             # Handle other status discrepancies if needed (e.g., VOIDED in Xero?)
             elif xero_status == "VOIDED" and erpnext_inv_doc.docstatus == 1:
@@ -921,6 +919,35 @@ def map_erpnext_tax_to_xero(erpnext_tax_template, settings=None, direction=None)
     return xero_tax_code
 
 
+def log_paid_in_xero_only(invoice_doc, xero_invoice_id, xero_amount_due):
+    """Log an invoice that Xero shows as paid but ERPNext has no payment for.
+
+    The status is left alone on purpose: without a Payment Entry the
+    receivable or payable stays open in the ledger, and a "Paid" label
+    would hide that difference.
+    """
+    log_xero_error(
+        message=_(
+            "{0} {1} is paid in Xero (amount due {2}) but ERPNext still shows {3} "
+            "outstanding. No Payment Entry was made because Payment Entry creation "
+            "is off or the default bank account is missing in Xero Settings. "
+            "Record the payment in ERPNext."
+        ).format(
+            _(invoice_doc.doctype),
+            invoice_doc.name,
+            xero_amount_due,
+            flt(invoice_doc.outstanding_amount),
+        ),
+        status="Warning",
+        erpnext_doc_type=invoice_doc.doctype,
+        erpnext_doc_name=invoice_doc.name,
+        xero_entity_id=xero_invoice_id,
+        xero_entity_type="Invoice",
+        direction="Xero to ERPNext",
+        category="Missing Prerequisites",
+    )
+
+
 def create_payment_entry_for_xero_payment(invoice_doc, xero_invoice_data, settings):
     """
     Reconcile ERPNext with the payments recorded against a Xero invoice.
@@ -948,14 +975,11 @@ def create_payment_entry_for_xero_payment(invoice_doc, xero_invoice_data, settin
     multi-currency cases are visible for manual review.
     """
     if not settings.create_payment_entry_on_sync or not settings.default_bank_account:
-        log_xero_error(
-            f"Skipping PE creation for {invoice_doc.doctype} {invoice_doc.name}: Setting disabled or default bank account missing.",
-            status="Info",
+        log_paid_in_xero_only(
+            invoice_doc,
+            xero_invoice_data.get("InvoiceID"),
+            flt(xero_invoice_data.get("AmountDue", 0.0)),
         )
-        # Still update status if PE creation skipped
-        if invoice_doc.status != "Paid":
-            invoice_doc.db_set("status", "Paid")
-            commit_checkpoint()
         return
 
     from .xero_payments import process_xero_payment
