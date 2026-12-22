@@ -59,22 +59,6 @@
    "child": 0,
    "collapsible": 1,
    "hidden": 0,
-   "icon": "sliders-horizontal",
-   "indent": 0,
-   "is_default_module": 0,
-   "keep_closed": 0,
-   "label": "Mapping Settings",
-   "link_to": "Xero Mapping Settings",
-   "link_type": "DocType",
-   "open_in_new_tab": 0,
-   "show_arrow": 0,
-   "type": "Link"
-  },
-  {
-   "added": 0,
-   "child": 0,
-   "collapsible": 1,
-   "hidden": 0,
    "icon": "scroll-text",
    "indent": 0,
    "is_default_module": 0,
@@ -87,7 +71,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-10-14 15:44:32.839055",
+ "modified": "2026-12-10 12:01:06.000000",
  "modified_by": "Administrator",
  "module": "Xero",
  "name": "Xero",

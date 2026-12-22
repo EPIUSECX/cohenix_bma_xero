@@ -275,69 +275,12 @@ scheduler_events = {
 # 	"xero.auth.validate"
 # ]
 
-fixtures = [
-    {
-        "doctype": "Role Permission",
-        "filters": {
-            "role": "Xero Integration Manager",
-            "parent": "Xero Settings",
-            "permlevel": 0,
-        },
-        "update": {
-            "read": 1, "write": 1, "create": 1, "delete": 1, "submit": 1, "cancel": 1, "amend": 1, "report": 1, "import": 1, "export": 1, "print": 1, "email": 1, "share": 1, "set_user_permissions": 1
-        }
-    },
-    {
-        "doctype": "Role Permission",
-        "filters": {
-            "role": "Xero Integration Manager",
-            "parent": "Xero Log",
-            "permlevel": 0,
-        },
-        "update": {
-            "read": 1, "write": 1, "create": 1, "delete": 1, "submit": 1, "cancel": 1, "amend": 1, "report": 1, "import": 1, "export": 1, "print": 1, "email": 1, "share": 1, "set_user_permissions": 1
-        }
-    },
-    {
-        "doctype": "Role Permission",
-        "filters": {
-            "role": "Xero Integration Manager",
-            "parent": "Xero Account Mapping",
-            "permlevel": 0,
-        },
-        "update": {
-            "read": 1, "write": 1, "create": 1, "delete": 1, "submit": 1, "cancel": 1, "amend": 1, "report": 1, "import": 1, "export": 1, "print": 1, "email": 1, "share": 1, "set_user_permissions": 1
-        }
-    },
-    {
-        "doctype": "Role Permission",
-        "filters": {
-            "role": "Xero Integration Manager",
-            "parent": "Xero Tax Mapping",
-            "permlevel": 0,
-        },
-        "update": {
-            "read": 1, "write": 1, "create": 1, "delete": 1, "submit": 1, "cancel": 1, "amend": 1, "report": 1, "import": 1, "export": 1, "print": 1, "email": 1, "share": 1, "set_user_permissions": 1
-        }
-    }
-]
-
 # Automatically update python controller files with type annotations for this app.
 # export_python_type_annotations = True
 
 # default_log_clearing_doctypes = {
 # 	"Logging DocType Name": 30  # days to retain logs
 # }
-
-# Whitelisted Methods for API access
-# Include the OAuth callback and a future webhook handler
-api_method_whitelist = [
-    "xero.utils.xero_client.handle_oauth_callback",
-    "xero.utils.xero_client.get_available_tenants",
-    "xero.utils.xero_client.select_tenant",
-    "xero.utils.xero_client.get_auth_url",
-    "xero.utils.webhook_handler.handle_webhook",
-]
 
 # Website Route Rules: map routes to handlers
 # website_route_rules = [

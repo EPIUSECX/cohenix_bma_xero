@@ -29,13 +29,13 @@ frappe.ui.form.on('Xero Settings', {
 		if (frm.doc.access_token && frm.doc.tenant_id && frm.doc.enable_xero_sync) {
             // Show connected status and add disconnect/check buttons
             const tenantLabel = frm.doc.tenant_name || frm.doc.tenant_id;
-            frm.dashboard.set_headline(`Connected to Xero: ${tenantLabel}. Status: ${frm.doc.connection_status || 'Unknown'}`);
+            frm.dashboard.set_headline(`Connected to Xero: ${frappe.utils.escape_html(tenantLabel)}. Status: ${frappe.utils.escape_html(frm.doc.connection_status || 'Unknown')}`);
 
             frm.add_custom_button(__('Check Connection'), function() {
                 frm.call('check_xero_connection').then(r => {
                     if (r.message) {
                         frm.set_value('connection_status', r.message.status);
-                        frappe.show_alert({ message: `Connection Status: ${r.message.status}`, indicator: r.message.status === 'Active' ? 'green' : 'red' });
+                        frappe.show_alert({ message: `Connection Status: ${frappe.utils.escape_html(r.message.status)}`, indicator: r.message.status === 'Active' ? 'green' : 'red' });
                     }
                 });
             }, __('Actions'));
@@ -129,7 +129,7 @@ frappe.ui.form.on('Xero Settings', {
         const $info  = frm.fields_dict.mapping_setup_info.$wrapper;
         $info.html(`
             <div style="padding:8px 0;">
-                <span class="indicator ${color}">Account mapping: <strong>${status}</strong></span>
+                <span class="indicator ${color}">Account mapping: <strong>${frappe.utils.escape_html(status)}</strong></span>
             </div>
         `);
 
@@ -230,12 +230,12 @@ function show_xero_accounts_dialog(accounts) {
     accounts.forEach(account => {
         html += `
             <tr>
-                <td>${account.code || ''}</td>
-                <td>${account.name || ''}</td>
-                <td>${account.type || ''}</td>
-                <td>${account.tax_type || ''}</td>
-                <td><span class="indicator ${account.status === 'ACTIVE' ? 'green' : 'red'}">${account.status || ''}</span></td>
-                <td>${account.currency_code || ''}</td>
+                <td>${frappe.utils.escape_html(account.code)}</td>
+                <td>${frappe.utils.escape_html(account.name)}</td>
+                <td>${frappe.utils.escape_html(account.type)}</td>
+                <td>${frappe.utils.escape_html(account.tax_type)}</td>
+                <td><span class="indicator ${account.status === 'ACTIVE' ? 'green' : 'red'}">${frappe.utils.escape_html(account.status)}</span></td>
+                <td>${frappe.utils.escape_html(account.currency_code)}</td>
                 <td>${account.enable_payments ? '<i class="fa fa-check text-success"></i>' : '<i class="fa fa-times text-muted"></i>'}</td>
             </tr>
         `;
@@ -285,17 +285,17 @@ function show_xero_tax_rates_dialog(tax_rates) {
         let components_html = '';
         if (tax_rate.components && tax_rate.components.length > 0) {
             components_html = tax_rate.components.map(comp =>
-                `${comp.name}: ${comp.rate}%${comp.is_compound ? ' (Compound)' : ''}`
+                `${frappe.utils.escape_html(comp.name)}: ${frappe.utils.escape_html(comp.rate)}%${comp.is_compound ? ' (Compound)' : ''}`
             ).join('<br>');
         }
 
         html += `
             <tr>
-                <td>${tax_rate.name || ''}</td>
-                <td>${tax_rate.tax_type || ''}</td>
+                <td>${frappe.utils.escape_html(tax_rate.name)}</td>
+                <td>${frappe.utils.escape_html(tax_rate.tax_type)}</td>
                 <td>${tax_rate.tax_rate ? tax_rate.tax_rate.toFixed(2) : '0.00'}</td>
-                <td><span class="indicator ${tax_rate.status === 'ACTIVE' ? 'green' : 'red'}">${tax_rate.status || ''}</span></td>
-                <td>${tax_rate.report_tax_type || ''}</td>
+                <td><span class="indicator ${tax_rate.status === 'ACTIVE' ? 'green' : 'red'}">${frappe.utils.escape_html(tax_rate.status)}</span></td>
+                <td>${frappe.utils.escape_html(tax_rate.report_tax_type)}</td>
                 <td><small>${components_html}</small></td>
             </tr>
         `;
@@ -966,10 +966,10 @@ function xero_show_mapping_analysis_dialog(frm, result) {
         result.matched.forEach(m => {
             const badge = m.confidence === 'High' ? 'success' : m.confidence === 'Medium' ? 'warning' : 'secondary';
             html += `<tr>
-                <td>${m.erpnext_account}</td>
-                <td>${m.xero_code || ''}</td>
-                <td>${m.xero_name || ''}</td>
-                <td><span class="badge badge-${badge}">${m.confidence}</span></td>
+                <td>${frappe.utils.escape_html(m.erpnext_account)}</td>
+                <td>${frappe.utils.escape_html(m.xero_code)}</td>
+                <td>${frappe.utils.escape_html(m.xero_name)}</td>
+                <td><span class="badge badge-${badge}">${frappe.utils.escape_html(m.confidence)}</span></td>
             </tr>`;
         });
         html += '</tbody></table></div>';
@@ -980,7 +980,7 @@ function xero_show_mapping_analysis_dialog(frm, result) {
         <div style="max-height:150px;overflow-y:auto;">
         <table class="table table-sm"><thead><tr><th>Code</th><th>Name</th><th>Type</th></tr></thead><tbody>`;
         result.unmatched_xero.forEach(a => {
-            html += `<tr><td>${a.xero_code||''}</td><td>${a.xero_name||''}</td><td>${a.xero_type||''}</td></tr>`;
+            html += `<tr><td>${frappe.utils.escape_html(a.xero_code)}</td><td>${frappe.utils.escape_html(a.xero_name)}</td><td>${frappe.utils.escape_html(a.xero_type)}</td></tr>`;
         });
         html += '</tbody></table></div>';
     }
@@ -1028,10 +1028,10 @@ function xero_show_mapping_review_dialog(frm, result) {
         rows_html += `
         <tr>
             <td><input type="checkbox" class="confirm-row" data-idx="${idx}" checked></td>
-            <td>${m.erpnext_account}</td>
-            <td>${m.xero_code || ''}</td>
-            <td>${m.xero_name || ''}</td>
-            <td><span class="badge badge-${badge}">${m.confidence}</span></td>
+            <td>${frappe.utils.escape_html(m.erpnext_account)}</td>
+            <td>${frappe.utils.escape_html(m.xero_code)}</td>
+            <td>${frappe.utils.escape_html(m.xero_name)}</td>
+            <td><span class="badge badge-${badge}">${frappe.utils.escape_html(m.confidence)}</span></td>
         </tr>`;
     });
 
@@ -1164,7 +1164,7 @@ function xero_show_full_map_result(frm, result) {
     const status = s.mapping_status || 'Unknown';
     const statusBadge = status === 'Complete'
         ? `<span class="badge badge-success">Complete</span>`
-        : `<span class="badge badge-warning">${status}</span>`;
+        : `<span class="badge badge-warning">${frappe.utils.escape_html(status)}</span>`;
 
     // Build summary table
     let html = `
@@ -1195,9 +1195,9 @@ function xero_show_full_map_result(frm, result) {
                 ? '<span class="badge badge-secondary">Archived / Disabled</span>'
                 : '<span class="badge badge-success">Active</span>';
             html += `<tr>
-                <td><small>${a.erpnext_account}</small></td>
-                <td>${a.xero_code || ''}</td>
-                <td>${a.xero_name || ''}</td>
+                <td><small>${frappe.utils.escape_html(a.erpnext_account)}</small></td>
+                <td>${frappe.utils.escape_html(a.xero_code)}</td>
+                <td>${frappe.utils.escape_html(a.xero_name)}</td>
                 <td>${badge}</td>
             </tr>`;
         });
@@ -1208,7 +1208,7 @@ function xero_show_full_map_result(frm, result) {
     if (result.errors && result.errors.length > 0) {
         html += `<div class="alert alert-warning" style="margin-top:10px;">
             <strong>${result.errors.length} error(s) during account creation:</strong><br>
-            <small>${result.errors.slice(0, 10).join('<br>')}</small>
+            <small>${result.errors.slice(0, 10).map(frappe.utils.escape_html).join('<br>')}</small>
             ${result.errors.length > 10 ? `<br><em>...and ${result.errors.length - 10} more. Check Xero Log.</em>` : ''}
         </div>`;
     }

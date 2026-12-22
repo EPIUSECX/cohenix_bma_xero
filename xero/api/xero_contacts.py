@@ -143,7 +143,6 @@ def build_contact_number(doc_type, doc_name):
 # =============================================================================
 
 
-@frappe.whitelist()
 def enqueue_sync_contact(doc_name, doc_type=None):
     """Enqueue background job to sync contact to Xero with one retry.
     Accepts either (doc_name, doc_type) or (doc, method) when called from Frappe hooks (doc is Customer/Supplier).
